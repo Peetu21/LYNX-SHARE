@@ -213,7 +213,7 @@ struct PluginOutputRoute
 
 struct ForeignPlugin
 {
-    enum class Format : std::uint8_t { none, vst2, vst3, clap, other };
+    enum class Format : std::uint8_t { none, vst2, vst3, clap, other, au };
 
     Format format = Format::none;
     std::uint32_t vst2Id = 0;                 // AEffect::uniqueID

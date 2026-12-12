@@ -218,7 +218,7 @@ bool parseFlPluginFst (std::span<const std::uint8_t> bytes, FlPluginDbEntry& out
                 continue;
             ForeignPlugin plugin;
             if (! parseFlWrapper ({ event.data.begin(), event.data.end() }, plugin) || plugin.format == ForeignPlugin::Format::none
-                || plugin.format == ForeignPlugin::Format::other)
+                || plugin.format == ForeignPlugin::Format::other || plugin.format == ForeignPlugin::Format::au)
                 continue;
             out.name = plugin.name;
             out.path = plugin.path;

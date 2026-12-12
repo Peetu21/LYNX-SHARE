@@ -156,6 +156,8 @@ bool parseFlWrapper (const std::vector<std::uint8_t>& blob, ForeignPlugin& out)
         case 8: out.format = ForeignPlugin::Format::vst3; break;
         case 11:
         case 12: out.format = ForeignPlugin::Format::clap; break;
+        case 9:
+        case 10: out.format = ForeignPlugin::Format::au; break;
         case 0xFFFFFFFFu: return false; // without the type record the plugin cannot be found
         default: out.format = ForeignPlugin::Format::other; break; // DirectX, AU, native FL
     }

@@ -3433,6 +3433,31 @@ juce::String plainName (const juce::String& s)
 }
 } // namespace
 
+static juce::String auFourCC (const std::array<std::uint8_t, 16>& classId, int word)
+{
+    juce::String code;
+    for (int i = 3; i >= 0; --i)
+        code += (juce::juce_wchar) classId[(size_t) (word * 4 + i)];
+    return code;
+}
+
+static juce::String auComponentKey (const std::array<std::uint8_t, 16>& classId)
+{
+    return auFourCC (classId, 1) + "," + auFourCC (classId, 2) + "," + auFourCC (classId, 0);
+}
+
+static std::string auClassInfoFromFlWrapper (const std::vector<std::uint8_t>& state)
+{
+    constexpr std::size_t headerSize = 12;
+    if (state.size() <= headerSize)
+        return {};
+    std::uint32_t plistSize = 0;
+    std::memcpy (&plistSize, state.data() + 4, 4);
+    if (plistSize == 0 || headerSize + plistSize > state.size())
+        return {};
+    return juce::MemoryBlock (state.data() + headerSize, plistSize).toBase64Encoding().toStdString();
+}
+
 std::optional<juce::PluginDescription> PluginHost::findForeign (const ForeignPlugin& plugin, bool instrument, juce::String* how)
 {
     auto types = known.getTypes(); // a copy: a background scan may add types meanwhile
@@ -3474,6 +3499,9 @@ std::optional<juce::PluginDescription> PluginHost::findForeign (const ForeignPlu
         if (plugin.format == ForeignPlugin::Format::clap && ! plugin.clapId.empty() && d.pluginFormatName == ClapPluginFormat::formatName
             && d.uniqueId == juce::String::fromUTF8 (plugin.clapId.c_str()).hashCode())
             return found (d, TR_NOOP ("same CLAP id"));
+        if (plugin.format == ForeignPlugin::Format::au && plugin.hasClassId && d.pluginFormatName == "AudioUnit"
+            && d.fileOrIdentifier.endsWith (auComponentKey (plugin.classId)))
+            return found (d, TR_NOOP ("same Audio Unit component"));
     }
     // 2) the file FL Studio uses for it on this PC (its plugin database), or the very file the project saved
     auto sameFile = [&] (const std::string& path) -> const juce::PluginDescription* {
@@ -3506,6 +3534,7 @@ std::optional<juce::PluginDescription> PluginHost::findForeign (const ForeignPlu
     const auto sameFormat = plugin.format == ForeignPlugin::Format::vst3   ? juce::String ("VST3")
                             : plugin.format == ForeignPlugin::Format::clap ? juce::String (ClapPluginFormat::formatName)
                             : plugin.format == ForeignPlugin::Format::vst2 ? juce::String (Vst2PluginFormat::formatName)
+                            : plugin.format == ForeignPlugin::Format::au   ? juce::String ("AudioUnit")
                                                                            : juce::String();
     std::optional<juce::PluginDescription> byName;
     for (const auto& d : types)
@@ -3750,6 +3779,9 @@ std::string PluginHost::stateFromFlWrapper (const ForeignPlugin& f, const juce::
                                                  : std::string {};
     }
 
+    if (f.format == ForeignPlugin::Format::au && d.pluginFormatName == "AudioUnit")
+        return auClassInfoFromFlWrapper (f.state);
+
     if (f.format != ForeignPlugin::Format::vst3 || d.pluginFormatName != "VST3")
         return {}; // VST2 <-> VST3: different state formats; plugin at defaults
 
@@ -3941,6 +3973,7 @@ PluginIdentity PluginHost::identityOf (const PluginRef& ref)
     id.format = format == "VST3"                           ? ForeignPlugin::Format::vst3
                 : format == Vst2PluginFormat::formatName   ? ForeignPlugin::Format::vst2
                 : format == ClapPluginFormat::formatName   ? ForeignPlugin::Format::clap
+                : format == "AudioUnit"                    ? ForeignPlugin::Format::au
                                                            : ForeignPlugin::Format::other;
     if (id.format == ForeignPlugin::Format::vst2)
         id.vst2Id = (std::uint32_t) text.fromLastOccurrenceOf ("-", false, false).getHexValue64();

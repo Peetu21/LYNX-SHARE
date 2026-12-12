@@ -6418,7 +6418,7 @@ bool foreignFromText (const std::string& text, ForeignPlugin& out)
         return false;
     ForeignPlugin p;
     const auto format = r.u32();
-    if (format > (std::uint32_t) ForeignPlugin::Format::other)
+    if (format > (std::uint32_t) ForeignPlugin::Format::au)
         return false;
     p.format = (ForeignPlugin::Format) format;
     p.vst2Id = r.u32();
